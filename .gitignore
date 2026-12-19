@@ -1,0 +1,12 @@
+# Secrets: never commit
+.env
+
+# Collected data lives outside Git
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
