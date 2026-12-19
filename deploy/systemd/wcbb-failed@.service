@@ -1,0 +1,12 @@
+[Unit]
+Description=WCBB failure alert for %i
+# Started by OnFailure= on every scheduled unit. It has no OnFailure= itself: a failure here cannot loop.
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/python -m wcbb.unitfail %i
+TimeoutStartSec=60
+Nice=10
+MemoryMax=256M

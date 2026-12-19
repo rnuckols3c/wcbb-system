@@ -24,6 +24,7 @@ The men's system is the reference implementation. Read it for examples; never ch
 | 2026-12-05 | Explore women's; start with a feasibility check before any build |
 | 2026-12-19 | Separate repo (`rnuckols3c/wcbb-system`) and separate data folder, on the same VM as the men's system; separate claude.ai Project ("Women's College Basketball") for orchestration |
 | 2026-12-19 | This season is paper only. Real money on women's is a next-season question unless a live record passes its own review sooner |
+| 2026-12-19 | Start odds collection, totals and spreads, every 10 minutes 08:05-23:05 ET (`docs/collection.md`) |
 
 ## Shared resources and how to share them
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=WCBB odds collector every 10 minutes at :05/10, 08:05 to 23:05 ET
+
+[Timer]
+OnCalendar=*-*-* 08..22:05/10:00 America/New_York
+OnCalendar=*-*-* 23:05:00 America/New_York
+# The default accuracy (1 minute) could drift a start toward the men's jobs
+AccuracySec=5s
+Unit=wcbb-odds.service
+
+[Install]
+WantedBy=timers.target
