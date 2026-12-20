@@ -17,6 +17,7 @@ import httpx
 
 from wcbb import health
 from wcbb.config import Config, load_config
+from wcbb.job import setup_logging
 
 
 def unit_state(unit: str) -> tuple[str, datetime | None]:
@@ -50,8 +51,7 @@ def handle(cfg: Config, client: httpx.Client, unit: str, result: str, started: d
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s", stream=sys.stdout)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    setup_logging()
     if len(sys.argv) != 2:
         print("usage: python -m wcbb.unitfail <unit>", file=sys.stderr)
         return 2

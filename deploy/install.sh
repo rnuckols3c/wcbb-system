@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install or refresh the live checkout: virtualenv, package, systemd units. Idempotent. Does not enable the
-# timer. Run from the live checkout on main, never 08:30-10:00 or 21:45-22:30 ET (refused below).
+# timers. Run from the live checkout on main, never 08:30-10:00 or 21:45-22:30 ET (refused below).
 #     bash deploy/install.sh
 set -euo pipefail
 
@@ -19,4 +19,4 @@ for f in "$REPO"/deploy/systemd/wcbb-*; do
   echo "installed /etc/systemd/system/$(basename "$f")"
 done
 sudo systemctl daemon-reload
-echo "done. Enable with: sudo systemctl enable --now wcbb-odds.timer"
+echo "done. Enable with: sudo systemctl enable --now wcbb-odds.timer wcbb-stale.timer"

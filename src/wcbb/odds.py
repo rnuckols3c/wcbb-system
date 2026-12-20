@@ -17,7 +17,8 @@ import httpx
 
 from wcbb import health
 from wcbb.config import Config, load_config
-from wcbb.http import FetchError, FetchResult, fetch, redact
+from wcbb.http import FetchError, FetchResult, fetch
+from wcbb.job import run_job, setup_logging
 
 log = logging.getLogger(__name__)
 
@@ -134,22 +135,24 @@ def run(cfg: Config, client: httpx.Client, now: datetime) -> dict[str, Any]:
     return {**row, "month_credits": month}
 
 
-def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s", stream=sys.stdout)
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # httpx logs full URLs at INFO, API key included
-    cfg = load_config()
+def ping(cfg: Config) -> None:
+    """Tell an outside monitor the run succeeded, if WCBB_HEALTHCHECK_URL is set. Never fails the run, and
+    never logs the URL."""
+    if not cfg.healthcheck_url:
+        return
     try:
-        with httpx.Client(timeout=15) as client:
-            detail = run(cfg, client, datetime.now(timezone.utc))
-    except Exception as exc:  # noqa: BLE001  any failure becomes a heartbeat and a failed unit
-        error = redact(f"{type(exc).__name__}: {exc}")
-        hb = health.record_heartbeat(cfg, JOB, False, datetime.now(timezone.utc), error)
-        log.error("run failed (%d in a row): %s", hb["consecutive_failures"], error)
-        return 1  # the unit fails, and OnFailure= runs wcbb.unitfail, which alerts
-    health.record_heartbeat(cfg, JOB, True, datetime.now(timezone.utc), detail)
-    health.clear_alert(cfg, f"failing:{JOB}")
-    log.info("run ok: %s", json.dumps(detail))
-    return 0
+        log.info("healthcheck ping: HTTP %d", httpx.get(cfg.healthcheck_url, timeout=10).status_code)
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        log.warning("healthcheck ping failed: %s", type(exc).__name__)
+
+
+def main() -> int:
+    setup_logging()
+    cfg = load_config()
+    status = run_job(cfg, JOB, run)
+    if status == 0:
+        ping(cfg)
+    return status
 
 
 if __name__ == "__main__":

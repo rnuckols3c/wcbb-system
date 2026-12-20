@@ -1,12 +1,13 @@
 import gzip
 import json
+from dataclasses import replace
 from datetime import timedelta
 
 import httpx
 import pytest
 
 from conftest import KEY, NOW, event
-from wcbb import health, odds
+from wcbb import health, job, odds
 from wcbb.http import FetchError
 from wcbb.raw_store import read_raw, write_raw
 
@@ -157,11 +158,16 @@ def test_alert_pushover_refused_is_tried_again(cfg, client, api):
 
 # heartbeat
 
-def test_main_writes_the_heartbeat_both_ways(cfg, api, monkeypatch, caplog):
+@pytest.fixture
+def live(cfg, api, monkeypatch):
+    """odds.main() against the fake API, at NOW."""
     real = httpx.Client
     monkeypatch.setattr(odds, "load_config", lambda: cfg)
-    monkeypatch.setattr(odds.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(api)))
-    monkeypatch.setattr(odds, "datetime", type("D", (odds.datetime,), {"now": classmethod(lambda c, tz=None: NOW)}))
+    monkeypatch.setattr(job.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(api)))
+    monkeypatch.setattr(job, "datetime", type("D", (job.datetime,), {"now": classmethod(lambda c, tz=None: NOW)}))
+
+
+def test_main_writes_the_heartbeat_both_ways(cfg, api, live, caplog):
     path = health.heartbeat_path(cfg, "odds")
     api.status["events"] = 500
     assert odds.main() == 1 and odds.main() == 1
@@ -172,3 +178,29 @@ def test_main_writes_the_heartbeat_both_ways(cfg, api, monkeypatch, caplog):
     hb = health.read_json(path)
     assert (hb["ok"], hb["consecutive_failures"], hb["detail"]["action"]) == (True, 0, "pulled")
     assert KEY not in caplog.text and KEY not in json.dumps(hb)
+
+
+# outside ping
+
+PING = "https://ping.example/uuid-secret"
+
+
+@pytest.mark.parametrize("url, status, pings", [(PING, 200, 1), (PING, 500, 0), ("", 200, 0)])
+def test_ping_only_after_success_and_only_if_set(cfg, api, live, monkeypatch, url, status, pings):
+    seen = []
+    monkeypatch.setattr(odds.httpx, "get", lambda u, **kw: seen.append(u) or httpx.Response(200))
+    monkeypatch.setattr(odds, "load_config", lambda: replace(cfg, healthcheck_url=url))
+    api.status["events"] = status
+    odds.main()
+    assert seen == [PING] * pings
+
+
+@pytest.mark.parametrize("error", [httpx.ConnectTimeout(PING), httpx.InvalidURL(PING)])
+def test_failed_ping_does_not_fail_the_run_or_log_the_url(cfg, live, monkeypatch, caplog, error):
+    def boom(u, **kw):
+        raise error
+    monkeypatch.setattr(odds.httpx, "get", boom)
+    monkeypatch.setattr(odds, "load_config", lambda: replace(cfg, healthcheck_url=PING))
+    assert odds.main() == 0
+    assert "ping failed" in caplog.text and "uuid-secret" not in caplog.text
+    assert "uuid-secret" not in repr(replace(cfg, healthcheck_url=PING))

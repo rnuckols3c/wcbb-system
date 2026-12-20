@@ -1,0 +1,11 @@
+[Unit]
+Description=WCBB staleness check every 15 minutes at :07/15, 08:07 to 23:07 ET
+
+[Timer]
+OnCalendar=*-*-* 08..22:07/15:00 America/New_York
+OnCalendar=*-*-* 23:07:00 America/New_York
+AccuracySec=5s
+Unit=wcbb-stale.service
+
+[Install]
+WantedBy=timers.target
